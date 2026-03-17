@@ -361,12 +361,26 @@ chmod +x *.sh
 
 echo "Creating monitoring service..."
 
-jq -rn \
-  --arg user "$(whoami)" \
-  --arg dir "$(pwd)" \
-  --arg exec "$(pwd)/beta_collect.sh" \
-  '"[Unit]\nDescription=VM Monitoring Service\nAfter=network.target\n\n[Service]\nType=simple\nUser=\($user)\nWorkingDirectory=\($dir)\nExecStart=\($exec)\nRestart=on-failure\nRestartSec=10\n\n[Install]\nWantedBy=multi-user.target"' \
-  > /tmp/vm-monitor.service
+USER_NAME=$(whoami)
+DIR=$(pwd)
+
+cat <<EOF > /tmp/vm-monitor.service
+[Unit]
+Description=VM Monitoring Service
+After=network.target
+
+[Service]
+Type=simple
+User=$USER_NAME
+WorkingDirectory=$DIR
+ExecStart=$DIR/beta_collect.sh
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
 sudo mv /tmp/vm-monitor.service /etc/systemd/system/vm-monitor.service
 
 sudo systemctl daemon-reload
