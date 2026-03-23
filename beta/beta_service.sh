@@ -55,8 +55,9 @@ elif [ "$action" = "status" ]; then
     memory="n/a"
 
     if [ -n "$pid" ] && [ "$pid" != "0" ] && ps -p "$pid" >/dev/null 2>&1; then
-        etime="$(ps -o etime= -p "$pid" | xargs)"
+        etime="$(ps -o etime -p "$pid" | awk 'NR==2 { print $1 }')"
         if echo "$etime" | grep -q "-"; then
+            # This is an amazing feature we discovered that basically removes the longest/shortest suffix/prefix matching the given regular expression. We can also use awk instead by choosing the field separator as '-'.
             days_part="${etime%%-*}"
             hms_part="${etime#*-}"
         else
@@ -66,11 +67,11 @@ elif [ "$action" = "status" ]; then
 
         colons="$(echo "$hms_part" | awk -F: '{print NF-1}')"
         if [ "$colons" -eq 2 ]; then
-            hours="$(echo "$hms_part" | cut -d: -f1 | sed 's/^0*//')"
-            mins="$(echo "$hms_part" | cut -d: -f2 | sed 's/^0*//')"
+            hours="$(echo "$hms_part" | awk -F: '{print $1+0}')"
+            mins="$(echo "$hms_part" | awk -F: '{print $2+0}')"
         else
             hours="0"
-            mins="$(echo "$hms_part" | cut -d: -f1 | sed 's/^0*//')"
+            mins="$(echo "$hms_part" | awk -F: '{print $1+0}')"
         fi
         [ -z "$hours" ] && hours="0"
         [ -z "$mins" ] && mins="0"
@@ -83,7 +84,7 @@ elif [ "$action" = "status" ]; then
         fi
         uptime="${uptime}${mins}m"
 
-        rss_kb="$(ps -o rss= -p "$pid" | xargs)"
+        rss_kb="$(ps -o rss= -p "$pid")"
         if [ -n "$rss_kb" ]; then
             memory="$(awk -v kb="$rss_kb" 'BEGIN {printf "%.1fMB", kb/1024}')"
         fi
