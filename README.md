@@ -18,6 +18,13 @@ This README reflects the **current scripts and structure in this repository**.
   - `docs/setup.sh`
 - `OS_Project_Spring_2026.pdf`
 
+## Note
+The username and hostname used in setup.sh are different from the ones in the project document to have simpler names as following:
+
+**peer_user**: qustudent -> ubuntu
+
+**peer_hostname**: {alpha|beta}-vm -> {alpha|beta}
+
 ## Setup Scripts
 
 Run on each VM:
