@@ -128,6 +128,7 @@ subscriber_pid=$!
 
 cleanup() {
     kill "$subscriber_pid" >/dev/null 2>&1
+    exit 0
 }
 trap cleanup EXIT INT TERM
 

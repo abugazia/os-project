@@ -27,6 +27,12 @@ Run on each VM:
 
 These scripts currently handle package install, directory/config creation, SSH key setup, and GPG key exchange attempts.
 
+To automate GPG trust during setup (for non-interactive runs), optionally export:
+
+```bash
+export VM_GPG_PASSPHRASE='your-gpg-passphrase'
+```
+
 ### Initial bootstrap order (important)
 
 For first-time SSH + GPG exchange, run setup scripts **4 times total**:

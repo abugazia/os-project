@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 echo "Starting Alpha VM setup..."
 
+GPG_PASSPHRASE="${VM_GPG_PASSPHRASE:-}"
+
 # Update system
 echo "Updating package list..."
 sudo apt update
@@ -136,6 +138,15 @@ scp "$peer_user@$peer:$pub_key" "$peer_key" ||
 echo "Importing peer key..."
 if [ -f "$peer_key" ]; then
     gpg --import "$peer_key"
+    echo "Locally signing peer key..."
+    peer_fpr="$(gpg --with-colons --import-options show-only --import "$peer_key" 2>/dev/null | awk -F: '/^fpr:/ {print $10; exit}')"
+    if [ -n "$GPG_PASSPHRASE" ]; then
+        gpg --batch --yes --pinentry-mode loopback --passphrase "$GPG_PASSPHRASE" --quick-lsign-key "$peer_fpr" ||
+            echo "Could not locally sign peer key now."
+    else
+        gpg --batch --yes --quick-lsign-key "$peer_fpr" ||
+            echo "Could not locally sign peer key now."
+    fi
     echo "Peer key imported."
 else
     echo "Peer key not found. Run setup again later."
@@ -160,6 +171,8 @@ echo "Redis configuration updated."
 
 # Enable and start Redis server
 echo "Starting Redis..."
+sudo systemctl daemon-reload
+sudo systemctl restart redis-server
 sudo systemctl enable --now redis-server
 echo "Redis service enabled."
 
