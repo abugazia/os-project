@@ -38,6 +38,34 @@ For first-time SSH + GPG exchange, run setup scripts **4 times total**:
 
 This second pass is needed because each side needs the other side's keys to exist first.
 
+## Reset and Rerun From Scratch
+
+If you want to wipe setup/runtime state and rerun everything:
+
+```bash
+# On Alpha VM
+./reset_env.sh alpha --yes
+
+# On Beta VM
+./reset_env.sh beta --yes
+```
+
+Note: reset now **removes** the project directories entirely; setup recreates them.
+
+Optional (also remove generated SSH keypair):
+
+```bash
+./reset_env.sh alpha --yes --purge-ssh
+./reset_env.sh beta --yes --purge-ssh
+```
+
+Then rerun setup in order:
+
+1. Alpha setup
+2. Beta setup
+3. Alpha setup again
+4. Beta setup again
+
 ## Alpha Scripts
 
 - `alpha_collect.sh`
