@@ -24,7 +24,7 @@ disk_pct=$(df -h / | awk 'NR==2 { print $5 }' | tr -d '%')
 load_avg=$(awk '{print $1}' /proc/loadavg)
 # NR is the current record number in awk, so we skip the first line and print only the second one which contains the command name. For a quick overview of awk, read this:
 # https://www.geeksforgeeks.org/linux-unix/awk-command-unixlinux-examples/.
-top_procs=$(ps -eo %cpu,comm | sort -n | awk 'NR>1 {print $2}' | head -5 | jq -R . | jq -s .)
+top_procs=$(ps -eo %cpu,comm --sort=-%cpu | awk 'NR>1 && NR<=6 {print $2}' | jq -R . | jq -s .)
 
 # Snapshot metadata
 snapshot_timestamp=$(date -u +"%Y-%m-%dT%H:%M:%SZ")

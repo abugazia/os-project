@@ -21,7 +21,7 @@ mem_pct=$(free | awk '/Mem:/ {printf "%.1f", $3/$2 * 100}')
 # NR is the current record number in awk, so NR==2 means we want to process the second line of the output from df, which contains the disk usage information for the root filesystem. The tr -d '%' command is used to remove the percentage sign from the output, leaving just the numeric value.
 disk_pct=$(df -h / | awk 'NR==2 { print $5 }' | tr -d '%')
 load_avg=$(awk '{print $1}' /proc/loadavg)
-top_procs=$(ps -eo %cpu,comm | sort -n | awk 'NR>1 {print $2}' | head -5 | jq -R . | jq -s .)
+top_procs=$(ps -eo %cpu,comm --sort=-%cpu | awk 'NR>1 && NR<=6 {print $2}' | jq -R . | jq -s .)
 
 # Snapshot metadata
 snapshot_timestamp=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
