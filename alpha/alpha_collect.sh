@@ -11,6 +11,8 @@ fi
 peer_hostname=$(jq -r '.peer_hostname' "$config_file")
 data_dir=$(jq -r '.data_dir' "$config_file")
 log_dir=$(jq -r '.log_dir' "$config_file")
+data_dir="${data_dir/#\~/$HOME}"
+log_dir="${log_dir/#\~/$HOME}"
 
 # Collect metrics
 # -F in awk sets the field separator, in this case to ', '. The first awk command extracts the idle CPU percentage from the output of top, and the second awk command calculates the used CPU percentage by subtracting the idle percentage from 100.
