@@ -15,6 +15,7 @@ This README reflects the **current scripts and structure in this repository**.
   - `beta_send.sh`
   - `beta_alert.sh`
   - `beta_service.sh`
+  - `beta_backup.sh`
   - `docs/setup.sh`
 - `OS_Project_Spring_2026.pdf`
 
@@ -133,6 +134,13 @@ Then rerun setup in order:
   - `status`: prints structured summary (state, pid, uptime, memory)
   - `logs`: shows last 20 journal entries for `vm-monitor`
 
+- `beta_backup.sh`
+  - Creates encrypted backup archive of metrics/logs/exchange data to `~/backups/`
+  - Compresses/rotates old `.log` files into `~/backups/logs/`
+  - Deletes old backup archives (older than 30 days)
+  - Cleans stale files in `~/exchange/inbox/` and `~/exchange/outbox/`
+  - Prints backup/rotation/cleanup summary
+
 ## Notes
 
 - This README describes the scripts as they exist **now** in this repo.
@@ -153,6 +161,7 @@ From repo root:
 ./beta/beta_collect.sh
 ./beta/beta_send.sh
 ./beta/beta_alert.sh
+./beta/beta_backup.sh
 ./beta/beta_service.sh install
 ./beta/beta_service.sh start
 ./beta/beta_service.sh status
