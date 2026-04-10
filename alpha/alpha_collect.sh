@@ -15,6 +15,7 @@ data_dir="${data_dir/#\~/$HOME}"
 log_dir="${log_dir/#\~/$HOME}"
 
 # Collect metrics
+# AWK guide: https://www.geeksforgeeks.org/linux-unix/awk-command-unixlinux-examples/
 # -F in awk sets the field separator, in this case to ', '. The first awk command extracts the idle CPU percentage from the output of top, and the second awk command calculates the used CPU percentage by subtracting the idle percentage from 100.
 cpu_pct=$(top -bn1 | awk -F', ' '/Cpu\(s\)/ { print $4 }' | awk '{ print 100 - $1 }')
 mem_pct=$(free | awk '/Mem:/ {printf "%.1f", $3/$2 * 100}')
@@ -22,8 +23,7 @@ mem_pct=$(free | awk '/Mem:/ {printf "%.1f", $3/$2 * 100}')
 disk_pct=$(df -h / | awk 'NR==2 { print $5 }' | tr -d '%')
 # We need for 1 minute so we pick the first field.
 load_avg=$(awk '{print $1}' /proc/loadavg)
-# NR is the current record number in awk, so we skip the first line and print only the second one which contains the command name. For a quick overview of awk, read this:
-# https://www.geeksforgeeks.org/linux-unix/awk-command-unixlinux-examples/.
+# Pick the lines number 2 to 6 (the top 5 processes)
 top_procs=$(ps -eo %cpu,comm --sort=-%cpu | awk 'NR>1 && NR<=6 {print $2}' | jq -R . | jq -s .)
 
 # Snapshot metadata

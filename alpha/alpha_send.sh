@@ -9,17 +9,26 @@ inbox_dir="$HOME/exchange/inbox"
 sent_log_dir="$HOME/logs/sent"
 rejected_log_dir="$HOME/logs/rejected"
 metrics_file="$HOME/data/metrics.json"
+peer_key_file="$HOME/keys/peer.key"
+gpg_recipient="$peer_hostname"
 
 sent_count=0
 received_count=0
 valid_count=0
 rejected_count=0
 
+if [ -f "$peer_key_file" ]; then
+    peer_fpr=$(gpg --with-colons --import-options show-only --import "$peer_key_file" 2>/dev/null | awk -F: '/^fpr:/ {print $10; exit}')
+    if [ -n "$peer_fpr" ]; then
+        gpg_recipient="$peer_fpr"
+    fi
+fi
+
 for JSON_FILE in "$outbox_dir"/*.json; do
     [ -e "$JSON_FILE" ] || continue
 
     gpg_file="${JSON_FILE}.gpg"
-    gpg --yes --batch --output "$gpg_file" --encrypt --recipient "$peer_hostname" "$JSON_FILE"
+    gpg --yes --batch --output "$gpg_file" --encrypt --recipient "$gpg_recipient" "$JSON_FILE"
 
     if scp "$gpg_file" "$peer_user@$peer_hostname:~/exchange/inbox/"; then
         ts_prefix=$(date -u +"%Y%m%d_%H%M%S")
@@ -36,9 +45,16 @@ for IN_GPG in "$inbox_dir"/*.gpg; do
 
     if gpg --yes --batch --output "$decrypted_json" --decrypt "$IN_GPG"; then
         tmp_metrics_file="${metrics_file}.tmp"
-        jq '. + [input]' "$metrics_file" "$decrypted_json" >"$tmp_metrics_file" && mv "$tmp_metrics_file" "$metrics_file"
-        rm -f "$IN_GPG" "$decrypted_json"
-        valid_count=$((valid_count + 1))
+        if jq '. + [input]' "$metrics_file" "$decrypted_json" >"$tmp_metrics_file" && mv "$tmp_metrics_file" "$metrics_file"; then
+            rm -f "$IN_GPG" "$decrypted_json"
+            valid_count=$((valid_count + 1))
+        else
+            ts_prefix=$(date -u +"%Y%m%d_%H%M%S")
+            echo "REJECTED $IN_GPG at $ts_prefix" >>"$rejected_log_dir/rejections.log"
+            mv "$IN_GPG" "$rejected_log_dir/${ts_prefix}_$(basename "$IN_GPG")"
+            rm -f "$decrypted_json" "$tmp_metrics_file"
+            rejected_count=$((rejected_count + 1))
+        fi
     else
         ts_prefix=$(date -u +"%Y%m%d_%H%M%S")
         echo "REJECTED $IN_GPG at $ts_prefix" >>"$rejected_log_dir/rejections.log"

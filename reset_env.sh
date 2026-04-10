@@ -80,7 +80,8 @@ mkdir -p "$HOME/.ssh"
 touch "$HOME/.ssh/known_hosts"
 chmod 700 "$HOME/.ssh"
 chmod 600 "$HOME/.ssh/known_hosts"
-sed -i -E '/(^|,)(alpha|beta)(,|[[:space:]])/d' "$HOME/.ssh/known_hosts"
+ssh-keygen -R alpha -f "$HOME/.ssh/known_hosts" >/dev/null 2>&1 || true
+ssh-keygen -R beta -f "$HOME/.ssh/known_hosts" >/dev/null 2>&1 || true
 
 if [[ "$ROLE" == "alpha" ]]; then
     echo "Resetting redis-server configuration (alpha role)..."
