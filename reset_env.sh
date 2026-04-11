@@ -111,7 +111,6 @@ if [[ "$ROLE" == "beta" ]]; then
         sudo systemctl daemon-reload
     fi
 
-    rm -rf "$HOME/c_programs"
 fi
 
 echo "Reset complete for role '$ROLE'."

@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
 echo "Starting Beta VM setup..."
 
-GPG_PASSPHRASE="${VM_GPG_PASSPHRASE:-}"
-
 # Update system
 echo "Updating package list..."
 sudo apt update
@@ -10,7 +8,7 @@ sudo apt update
 # Install required packages
 echo "Installing required packages..."
 # Note that we added build-essential because it's needed for compiling C programs
-sudo apt install -y redis-tools jq gnupg build-essential
+sudo apt install -y redis-server redis-tools jq gnupg build-essential
 echo "Packages installed."
 
 # Hostname to IP mapping
@@ -75,7 +73,7 @@ jq -n '{
  "log_dir":"~/logs",
  "redis_host":"alpha",
  "redis_port":6379,
- "backup_passphrase_env":"VM_BACKUP_KEY"
+ "backup_passphrase_env":"123"
 }' >"$config_dir/settings.json"
 
 jq -n '{
@@ -107,6 +105,7 @@ echo "Public key exported to $pub_key"
 # Send to peer VM
 peer=$(jq -r .peer_hostname "$config_dir/settings.json")
 peer_user=$(jq -r .peer_user "$config_dir/settings.json")
+gpg_passphrase=$(jq -r '.backup_passphrase_env // empty' "$config_dir/settings.json")
 
 # Simple SSH setup (key-based auth)
 echo "Configuring SSH access to $peer..."
@@ -122,6 +121,7 @@ touch ~/.ssh/known_hosts
 ssh-keyscan -H "$peer" >>~/.ssh/known_hosts 2>/dev/null ||
     echo "Could not fetch $peer host key now."
 if command -v ssh-copy-id >/dev/null 2>&1; then
+    echo -e "\033[1;33mNow go to Alpha VM. When ready, come back and enter the password prompt below.\033[0m"
     ssh-copy-id -i ~/.ssh/id_rsa.pub "$peer_user@$peer" ||
         echo "SSH key copy skipped/failed. Run again when peer is ready."
 else
@@ -143,8 +143,8 @@ if [ -f "$peer_key" ]; then
     gpg --import "$peer_key"
     echo "Locally signing peer key..."
     peer_fpr="$(gpg --with-colons --import-options show-only --import "$peer_key" 2>/dev/null | awk -F: '/^fpr:/ {print $10; exit}')"
-    if [ -n "$GPG_PASSPHRASE" ]; then
-        gpg --batch --yes --pinentry-mode loopback --passphrase "$GPG_PASSPHRASE" --quick-lsign-key "$peer_fpr" ||
+    if [ -n "$gpg_passphrase" ]; then
+        gpg --batch --yes --pinentry-mode loopback --passphrase "$gpg_passphrase" --quick-lsign-key "$peer_fpr" ||
             echo "Could not locally sign peer key now."
     else
         gpg --batch --yes --quick-lsign-key "$peer_fpr" ||
@@ -154,6 +154,30 @@ if [ -f "$peer_key" ]; then
 else
     echo "Peer key not found. Run setup again later."
 fi
+
+# Configure Redis to allow external connections
+redis_conf=/etc/redis/redis.conf
+echo "Configuring Redis to allow external connections.."
+if sudo grep -q "^bind " $redis_conf; then
+    sudo sed -i 's/^bind .*/bind 0.0.0.0/' $redis_conf
+else
+    echo "bind 0.0.0.0" | sudo tee -a $redis_conf >/dev/null
+fi
+
+if sudo grep -q "^protected-mode " $redis_conf; then
+    sudo sed -i 's/^protected-mode .*/protected-mode no/' $redis_conf
+else
+    echo "protected-mode no" | sudo tee -a $redis_conf >/dev/null
+fi
+
+echo "Redis configuration updated."
+
+# Enable and start Redis server
+echo "Starting Redis..."
+sudo systemctl daemon-reload
+sudo systemctl restart redis-server
+sudo systemctl enable --now redis-server
+echo "Redis service enabled."
 
 # Verify Redis Connection to Alpha
 echo "Testing connection to Alpha Redis..."

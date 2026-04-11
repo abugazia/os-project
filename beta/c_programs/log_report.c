@@ -19,6 +19,7 @@ void write_summary_to_pipe(int write_fd, Summary *s);
 int child_summarize_file(const char *path, int write_fd);
 int parse_summary_line(char *line, Summary *s);
 int read_all_summaries(int read_fd, Summary rows[], int max_rows);
+void update_last_timestamp(const char *line, char *out, size_t out_size);
 
 int main(int argc, char *argv[]) {
   int pipefd[2];
@@ -131,18 +132,10 @@ int child_summarize_file(const char *path, int write_fd) {
   }
 
   while (fgets(line, sizeof(line), f) != NULL) {
-    char temp[1024];
-    char *ts;
-
     s.lines++;
     if (strstr(line, "WARNING") != NULL) s.warnings++;
     if (strstr(line, "CRITICAL") != NULL) s.criticals++;
-
-    strcpy(temp, line);
-    ts = strtok(temp, " \t\r\n");
-    if (ts != NULL) {
-        strcpy(s.last_timestamp, ts);
-    }
+    update_last_timestamp(line, s.last_timestamp, sizeof(s.last_timestamp));
   }
 
   fclose(f);
@@ -195,4 +188,48 @@ int read_all_summaries(int read_fd, Summary rows[], int max_rows) {
 
   fclose(pipe_reader);
   return count;
+}
+
+void update_last_timestamp(const char *line, char *out, size_t out_size) {
+  const char *json_ts;
+  char temp[1024];
+  char *ts;
+  char *next_ts;
+  char clean[128];
+  int y, mo, d, h, mi, se;
+  size_t n;
+
+  json_ts = strstr(line, "\"timestamp\":\"");
+  if (json_ts != NULL) {
+    json_ts += strlen("\"timestamp\":\"");
+    if (sscanf(json_ts, "%127[^\"]", out) == 1) {
+      return;
+    }
+  }
+
+  strcpy(temp, line);
+  ts = strtok(temp, " \t\r\n");
+  if (ts == NULL) return;
+
+  if (strcmp(ts, "[WARN]") == 0 || strcmp(ts, "[CRIT]") == 0) {
+    next_ts = strtok(NULL, " \t\r\n");
+    if (next_ts != NULL) {
+      ts = next_ts;
+    }
+  }
+
+  if (ts[0] == '[') {
+    ts = ts + 1;
+  }
+
+  snprintf(clean, sizeof(clean), "%s", ts);
+  n = strlen(clean);
+  while (n > 0 && (clean[n - 1] == ']' || clean[n - 1] == ',')) {
+    clean[n - 1] = '\0';
+    n--;
+  }
+
+  if (sscanf(clean, "%4d-%2d-%2dT%2d:%2d:%2dZ", &y, &mo, &d, &h, &mi, &se) == 6) {
+    snprintf(out, out_size, "%s", clean);
+  }
 }

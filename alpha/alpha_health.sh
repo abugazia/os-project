@@ -14,6 +14,7 @@ ping_status="FAIL"
 ssh_status="CLOSED"
 redis_status="CLOSED"
 svc_redis_status="unknown"
+ssh_opts="-o BatchMode=yes -o ConnectTimeout=2 -o StrictHostKeyChecking=accept-new"
 
 redis_host=$(jq -r '.redis_host // "localhost"' "$settings_file")
 redis_port=$(jq -r '.redis_port // 6379' "$settings_file")
@@ -32,7 +33,7 @@ if timeout 2 bash -c "</dev/tcp/$peer_host/6379" >/dev/null 2>&1; then
 fi
 
 if [ "$ssh_status" = "OPEN" ]; then
-    svc_redis_status=$(ssh -o BatchMode=yes -o ConnectTimeout=2 "$peer_host" "systemctl is-active redis 2>/dev/null" | head -n 1)
+    svc_redis_status=$(ssh $ssh_opts "$peer_host" "systemctl is-active redis-server 2>/dev/null || systemctl is-active redis 2>/dev/null" | head -n 1)
     [ -n "$svc_redis_status" ] || svc_redis_status="unknown"
 fi
 

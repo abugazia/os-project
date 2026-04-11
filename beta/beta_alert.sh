@@ -6,6 +6,9 @@ metrics_file="$HOME/data/metrics.json"
 peer_alerts_log="$HOME/logs/peer_alerts.log"
 local_alerts_log="$HOME/logs/alerts.log"
 
+mkdir -p "$HOME/logs"
+touch "$peer_alerts_log" "$local_alerts_log"
+
 alpha_host=$(jq -r '.redis_host // "alpha"' "$settings_file")
 alpha_port=$(jq -r '.redis_port // 6379' "$settings_file")
 interval=$(jq -r '.collect_interval_sec // 60' "$settings_file")
@@ -16,6 +19,7 @@ mem_warn=$(jq -r '.mem_warn' "$thresholds_file")
 mem_crit=$(jq -r '.mem_crit' "$thresholds_file")
 disk_warn=$(jq -r '.disk_warn' "$thresholds_file")
 disk_crit=$(jq -r '.disk_crit' "$thresholds_file")
+local_hostname=$(hostname)
 
 alert_seq=0
 
@@ -49,25 +53,27 @@ subscribe_peer_alerts() {
     local backoff=2
 
     while true; do
-        redis-cli -h "$alpha_host" -p "$alpha_port" --json SUBSCRIBE vm-alerts 2>/dev/null | while read -r line; do
-            local type alert_json
-            type=$(echo "$line" | jq -r '.type // empty')
+        redis-cli -h "$alpha_host" -p "$alpha_port" SUBSCRIBE vm-alerts 2>/dev/null | while read -r kind; do
+            local channel payload alert_json
 
-            if [ "$type" != "message" ]; then
+            read -r channel || break
+            read -r payload || break
+
+            if [ "$kind" != "message" ]; then
                 continue
             fi
 
-            alert_json=$(echo "$line" | jq -c '.data | fromjson?')
-            if [ "$alert_json" = "null" ]; then
+            alert_json="$payload"
+            if [ -z "$alert_json" ]; then
                 continue
             fi
 
-            echo "$alert_json" >>"$peer_alerts_log"
+            printf "%s\n" "$alert_json" >>"$peer_alerts_log"
             print_peer_notification "$alert_json"
         done
 
         local now=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
-        echo "$now redis_subscribe_failed host=$alpha_host port=$alpha_port retry_in=${backoff}s" >>"$peer_alerts_log"
+        echo "$now redis_subscribe_failed host=$alpha_host port=$alpha_port retry_in=${backoff}s" >>"$local_alerts_log"
         sleep "$backoff"
 
         if [ "$backoff" -lt 60 ]; then
@@ -117,10 +123,8 @@ publish_local_alert() {
     redis-cli -h "$alpha_host" -p "$alpha_port" PUBLISH vm-alerts "$alert_json" >/dev/null 2>&1 || {
         local now
         now=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
-        echo "$now redis_publish_failed metric=$metric host=$hostname" >>"$peer_alerts_log"
+        echo "$now redis_publish_failed metric=$metric host=$hostname" >>"$local_alerts_log"
     }
-
-    echo "$prefix $severity $hostname $metric=$value (threshold=$threshold)"
 }
 
 subscribe_peer_alerts &
@@ -138,6 +142,10 @@ while true; do
     echo "$latest_per_host" | jq -c '.[]' | while read -r snapshot; do
         hostname=$(echo "$snapshot" | jq -r '.hostname')
         timestamp=$(echo "$snapshot" | jq -r '.timestamp')
+
+        if [ "$hostname" != "$local_hostname" ]; then
+            continue
+        fi
 
         cpu_pct=$(echo "$snapshot" | jq -r '.cpu_pct')
         mem_pct=$(echo "$snapshot" | jq -r '.mem_pct')

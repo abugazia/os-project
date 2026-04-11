@@ -15,6 +15,11 @@ This README reflects the **current scripts and structure in this repository**.
   - `beta_send.sh`
   - `beta_alert.sh`
   - `beta_service.sh`
+  - `beta_backup.sh`
+  - `c_programs/`
+    - `log_report.c`
+    - `beta_log_report.sh`
+    - `Makefile`
   - `docs/setup.sh`
 - `OS_Project_Spring_2026.pdf`
 
@@ -32,13 +37,13 @@ Run on each VM:
 - Alpha: `alpha/docs/setup.sh`
 - Beta: `beta/docs/setup.sh`
 
-These scripts currently handle package install, directory/config creation, SSH key setup, and GPG key exchange attempts.
+These scripts currently handle package install, directory/config creation, SSH key setup, GPG key exchange, and Redis service setup.
 
-To automate GPG trust during setup (for non-interactive runs), optionally export:
+GPG signing and backup now use `backup_passphrase_env` from `~/config/settings.json`
+(default value set by setup is `123`).
 
-```bash
-export VM_GPG_PASSPHRASE='your-gpg-passphrase'
-```
+During setup, each script prints a highlighted message right before `ssh-copy-id`
+to help with switching between Alpha/Beta terminals during first-time bootstrap.
 
 ### Initial bootstrap order (important)
 
@@ -64,6 +69,7 @@ If you want to wipe setup/runtime state and rerun everything:
 ```
 
 Note: reset now **removes** the project directories entirely; setup recreates them.
+`~/c_programs` is kept.
 
 Optional (also remove generated SSH keypair):
 
@@ -105,7 +111,7 @@ Then rerun setup in order:
 - `alpha_health.sh`
   - Input: peer hostname argument
   - Checks ping, TCP 22, TCP 6379
-  - Attempts SSH service check (`systemctl is-active redis`)
+  - Attempts SSH service check (`systemctl is-active redis-server` with `redis` fallback)
   - Appends structured health line to `~/logs/health.log`
   - Publishes UP/DOWN state-change alerts to `vm-alerts`
 
@@ -120,9 +126,10 @@ Then rerun setup in order:
 
 - `beta_alert.sh`
   - Subscribes to Alpha Redis `vm-alerts`
-  - Parses incoming alert envelope and logs peer alerts to `~/logs/peer_alerts.log`
+  - Logs received channel alert JSON lines to `~/logs/peer_alerts.log`
   - Prints `[WARN]` / `[CRIT]` notifications
-  - Runs local threshold analysis and publishes local alerts back to `vm-alerts`
+  - Runs local threshold analysis for **Beta host only** and publishes local alerts back to `vm-alerts`
+  - Writes local alerts and subscribe/publish failure retries to `~/logs/alerts.log`
   - Retries Redis subscribe with exponential backoff (2s, 4s, 8s... max 60s)
 
 - `beta_service.sh`
@@ -132,6 +139,21 @@ Then rerun setup in order:
   - `stop`: stops `vm-monitor` and confirms
   - `status`: prints structured summary (state, pid, uptime, memory)
   - `logs`: shows last 20 journal entries for `vm-monitor`
+
+- `beta_backup.sh`
+  - Creates encrypted backup archives in `~/backup/`
+  - Rotates old log files to `~/backup/logs/`
+  - Cleans stale exchange files and prunes old backup archives
+
+## Beta C Program (IPC)
+
+- `beta/c_programs/log_report.c`
+  - Uses `fork()`, shared `pipe()`, and `wait()` to summarize multiple log files
+  - Reports per-file line counts, WARNING/CRITICAL counts, and last timestamp
+- `beta/c_programs/beta_log_report.sh`
+  - Builds when needed, discovers `~/logs/*.log`, runs `log_report`, appends output to `~/logs/log_summary.log`
+- `beta/c_programs/Makefile`
+  - Targets: `build`, `run`, `clean`
 
 ## Notes
 
@@ -153,9 +175,13 @@ From repo root:
 ./beta/beta_collect.sh
 ./beta/beta_send.sh
 ./beta/beta_alert.sh
+./beta/beta_backup.sh
 ./beta/beta_service.sh install
 ./beta/beta_service.sh start
 ./beta/beta_service.sh status
 ./beta/beta_service.sh logs
 ./beta/beta_service.sh stop
+
+# Beta C program
+make -C ./beta/c_programs run
 ```
