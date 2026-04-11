@@ -24,11 +24,11 @@ This README reflects the **current scripts and structure in this repository**.
 - `OS_Project_Spring_2026.pdf`
 
 ## Note
-The username and hostname used in setup.sh are different from the ones in the project document to have simpler names as following:
+`setup.sh` now matches the project naming:
 
-**peer_user**: qustudent -> ubuntu
+**peer_user**: `qustudent`
 
-**peer_hostname**: {alpha|beta}-vm -> {alpha|beta}
+**peer_hostname**: `alpha-vm` / `beta-vm`
 
 ## Setup Scripts
 
@@ -169,7 +169,7 @@ From repo root:
 ./alpha/alpha_collect.sh
 ./alpha/alpha_send.sh
 ./alpha/alpha_analyze.sh
-./alpha/alpha_health.sh beta
+./alpha/alpha_health.sh beta-vm
 
 # Beta side
 ./beta/beta_collect.sh

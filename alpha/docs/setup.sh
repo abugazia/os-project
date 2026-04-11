@@ -11,10 +11,10 @@ sudo apt install -y redis-server jq gnupg
 echo "Packages installed."
 
 # Hostname to IP mapping
-alpha_host="alpha"
+alpha_host="alpha-vm"
 alpha_ip=$(hostname -I | awk '{print $1}')
 
-beta_host="beta"
+beta_host="beta-vm"
 beta_ip="192.168.122.63"
 
 echo "Configuring /etc/hosts..."
@@ -61,14 +61,14 @@ echo "metrics.json initialized."
 echo "Creating configuration files..."
 
 jq -n '{
- "peer_hostname":"beta",
- "peer_user":"ubuntu",
+ "peer_hostname":"beta-vm",
+ "peer_user":"qustudent",
  "ssh_key":"~/.ssh/id_rsa",
  "collect_interval_sec":60,
  "exchange_interval_sec":300,
  "data_dir":"~/data",
  "log_dir":"~/logs",
- "redis_host":"alpha",
+ "redis_host":"alpha-vm",
  "redis_port":6379,
  "backup_passphrase_env":"123"
 }' >"$config_dir/settings.json"

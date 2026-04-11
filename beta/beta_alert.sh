@@ -9,7 +9,7 @@ local_alerts_log="$HOME/logs/alerts.log"
 mkdir -p "$HOME/logs"
 touch "$peer_alerts_log" "$local_alerts_log"
 
-alpha_host=$(jq -r '.redis_host // "alpha"' "$settings_file")
+alpha_host=$(jq -r '.redis_host // "alpha-vm"' "$settings_file")
 alpha_port=$(jq -r '.redis_port // 6379' "$settings_file")
 interval=$(jq -r '.collect_interval_sec // 60' "$settings_file")
 

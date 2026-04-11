@@ -16,7 +16,7 @@ Usage: ./reset_env.sh <alpha|beta> [--yes] [--purge-ssh]
 
 What it resets:
 - Project directories: ~/config ~/data ~/exchange ~/logs ~/backup ~/keys
-- Project hosts entries: alpha, beta
+- Project hosts entries: alpha-vm, beta-vm
 - GPG keyrings (all keys for current user)
 - Running monitor scripts (alpha_analyze.sh, beta_alert.sh)
 - Role-specific setup:
@@ -65,8 +65,8 @@ echo "Removing project directories..."
 rm -rf "$HOME/config" "$HOME/data" "$HOME/exchange" "$HOME/logs" "$HOME/backup" "$HOME/keys"
 
 echo "Removing project host aliases from /etc/hosts..."
-sudo sed -i '/[[:space:]]alpha$/d' /etc/hosts
-sudo sed -i '/[[:space:]]beta$/d' /etc/hosts
+sudo sed -i '/[[:space:]]alpha-vm$/d' /etc/hosts
+sudo sed -i '/[[:space:]]beta-vm$/d' /etc/hosts
 
 echo "Resetting GPG keyring for current user..."
 rm -rf "$HOME/.gnupg"
@@ -80,8 +80,8 @@ mkdir -p "$HOME/.ssh"
 touch "$HOME/.ssh/known_hosts"
 chmod 700 "$HOME/.ssh"
 chmod 600 "$HOME/.ssh/known_hosts"
-ssh-keygen -R alpha -f "$HOME/.ssh/known_hosts" >/dev/null 2>&1 || true
-ssh-keygen -R beta -f "$HOME/.ssh/known_hosts" >/dev/null 2>&1 || true
+ssh-keygen -R alpha-vm -f "$HOME/.ssh/known_hosts" >/dev/null 2>&1 || true
+ssh-keygen -R beta-vm -f "$HOME/.ssh/known_hosts" >/dev/null 2>&1 || true
 
 if [[ "$ROLE" == "alpha" ]]; then
     echo "Resetting redis-server configuration (alpha role)..."

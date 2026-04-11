@@ -12,10 +12,10 @@ sudo apt install -y redis-server redis-tools jq gnupg build-essential
 echo "Packages installed."
 
 # Hostname to IP mapping
-alpha_host="alpha"
+alpha_host="alpha-vm"
 alpha_ip="192.168.122.20"
 
-beta_host="beta"
+beta_host="beta-vm"
 beta_ip=$(hostname -I | awk '{print $1}')
 
 echo "Configuring /etc/hosts for peer resolution..."
@@ -64,14 +64,14 @@ echo "metrics.json initialized."
 echo "Creating configuration files..."
 
 jq -n '{
- "peer_hostname":"alpha",
- "peer_user":"ubuntu",
+ "peer_hostname":"alpha-vm",
+ "peer_user":"qustudent",
  "ssh_key":"~/.ssh/id_rsa",
  "collect_interval_sec":60,
  "exchange_interval_sec":300,
  "data_dir":"~/data",
  "log_dir":"~/logs",
- "redis_host":"alpha",
+ "redis_host":"alpha-vm",
  "redis_port":6379,
  "backup_passphrase_env":"123"
 }' >"$config_dir/settings.json"
