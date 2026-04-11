@@ -17,6 +17,7 @@ elif [ "$action" = "install" ]; then
     run_user="$(whoami)"
     interval="$(jq -r '.collect_interval_sec // 60' "$settings_file")"
 
+    # Write systemd unit that runs collector in a loop.
     sudo tee "$unit_file" >/dev/null <<UNIT
 [Unit]
 Description=VM Monitoring Collection Service
@@ -54,6 +55,7 @@ elif [ "$action" = "status" ]; then
     uptime="n/a"
     memory="n/a"
 
+    # If service has a real PID, compute uptime + memory.
     if [ -n "$pid" ] && [ "$pid" != "0" ] && ps -p "$pid" >/dev/null 2>&1; then
         etime="$(ps -o etime -p "$pid" | awk 'NR==2 { print $1 }')"
         if echo "$etime" | grep -q "-"; then

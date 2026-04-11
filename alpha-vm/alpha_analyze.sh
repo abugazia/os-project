@@ -60,6 +60,7 @@ alert() {
 
 while true; do
     # Too lazy to explain. Read jq manual.
+    # Keep one latest snapshot per hostname.
     latest_per_host=$(jq -c 'reverse | unique_by(.hostname)' "$metrics_file")
 
     echo "$latest_per_host" | jq -c '.[]' | while read -r snapshot; do
@@ -70,6 +71,7 @@ while true; do
         mem_pct=$(echo "$snapshot" | jq -r '.mem_pct')
         disk_pct=$(echo "$snapshot" | jq -r '.disk_pct')
 
+        # Check each metric against warn/critical thresholds.
         alert "$hostname" "cpu_pct" "$cpu_pct" "$cpu_warn" "$cpu_crit" "$timestamp"
         alert "$hostname" "mem_pct" "$mem_pct" "$mem_warn" "$mem_crit" "$timestamp"
         alert "$hostname" "disk_pct" "$disk_pct" "$disk_warn" "$disk_crit" "$timestamp"

@@ -118,6 +118,7 @@ touch ~/.ssh/known_hosts
 ssh-keyscan -H "$peer" >>~/.ssh/known_hosts 2>/dev/null ||
     echo "Could not fetch $peer host key now."
 if command -v ssh-copy-id >/dev/null 2>&1; then
+    # Interactive step: install local SSH key on peer VM.
     echo -e "\033[1;33mNow go to Beta VM. When ready, come back and enter the password prompt below.\033[0m"
     ssh-copy-id -i ~/.ssh/id_rsa.pub "$peer_user@$peer" ||
         echo "SSH key copy skipped/failed. Run again when peer is ready."

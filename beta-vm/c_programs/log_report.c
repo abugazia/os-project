@@ -44,11 +44,13 @@ int main(int argc, char *argv[]) {
   }
 
   if (pipe(pipefd) == -1) {
+    /* pipe(): parent/children IPC channel */
     perror("pipe");
     return 1;
   }
 
   for (i = 1; i < argc; i++) {
+    /* fork(): one child per input log file */
     pid_t pid = fork();
     if (pid < 0) {
       perror("fork");
@@ -57,6 +59,7 @@ int main(int argc, char *argv[]) {
 
     if (pid == 0) {
       int child_status;
+      /* child writes summary to pipe */
       close(pipefd[0]);
       child_status = child_summarize_file(argv[i], pipefd[1]);
       close(pipefd[1]);
@@ -67,10 +70,12 @@ int main(int argc, char *argv[]) {
   }
 
   close(pipefd[1]);
+  /* parent reads all child summaries from pipe */
   row_count = read_all_summaries(pipefd[0], rows, MAX_FILES);
 
   for (i = 0; i < forked; i++) {
     int status;
+    /* wait(): collect child exit status */
     if (wait(&status) > 0 && WIFEXITED(status) && WEXITSTATUS(status) == 0) {
       exited_ok++;
     }

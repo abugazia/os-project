@@ -53,6 +53,7 @@ subscribe_peer_alerts() {
     local backoff=2
 
     while true; do
+        # Keep a live subscription to vm-alerts.
         redis-cli -h "$alpha_host" -p "$alpha_port" SUBSCRIBE vm-alerts 2>/dev/null | while read -r kind; do
             local channel payload alert_json
 
@@ -68,6 +69,7 @@ subscribe_peer_alerts() {
                 continue
             fi
 
+            # Save raw channel payload and print a friendly line.
             printf "%s\n" "$alert_json" >>"$peer_alerts_log"
             print_peer_notification "$alert_json"
         done
@@ -120,6 +122,7 @@ publish_local_alert() {
         '{alert_id:$alert_id,hostname:$hostname,metric:$metric,value:$value,threshold:$threshold,severity:$severity,timestamp:$timestamp}')
 
     echo "$alert_json" >>"$local_alerts_log"
+    # Send local alert to Redis for peer visibility.
     redis-cli -h "$alpha_host" -p "$alpha_port" PUBLISH vm-alerts "$alert_json" >/dev/null 2>&1 || {
         local now
         now=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
@@ -137,6 +140,7 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 while true; do
+    # Latest snapshot per hostname from shared metrics history.
     latest_per_host=$(jq -c 'reverse | unique_by(.hostname)' "$metrics_file")
 
     echo "$latest_per_host" | jq -c '.[]' | while read -r snapshot; do
@@ -144,6 +148,7 @@ while true; do
         timestamp=$(echo "$snapshot" | jq -r '.timestamp')
 
         if [ "$hostname" != "$local_hostname" ]; then
+            # Local analysis is limited to this beta host.
             continue
         fi
 

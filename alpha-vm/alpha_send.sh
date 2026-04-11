@@ -26,6 +26,7 @@ fi
 
 for JSON_FILE in "$outbox_dir"/*.json; do
     [ -e "$JSON_FILE" ] || continue
+    # Encrypt each outgoing snapshot for the peer.
 
     gpg_file="${JSON_FILE}.gpg"
     gpg --yes --batch --output "$gpg_file" --encrypt --recipient "$gpg_recipient" "$JSON_FILE"
@@ -39,6 +40,7 @@ done
 
 for IN_GPG in "$inbox_dir"/*.gpg; do
     [ -e "$IN_GPG" ] || continue
+    # Decrypt received payload and append to metrics.json.
 
     received_count=$((received_count + 1))
     decrypted_json="${IN_GPG%.gpg}.json"

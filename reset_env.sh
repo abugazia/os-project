@@ -80,6 +80,7 @@ mkdir -p "$HOME/.ssh"
 touch "$HOME/.ssh/known_hosts"
 chmod 700 "$HOME/.ssh"
 chmod 600 "$HOME/.ssh/known_hosts"
+# Remove host aliases from known_hosts (works with hashed entries too).
 ssh-keygen -R alpha-vm -f "$HOME/.ssh/known_hosts" >/dev/null 2>&1 || true
 ssh-keygen -R beta-vm -f "$HOME/.ssh/known_hosts" >/dev/null 2>&1 || true
 

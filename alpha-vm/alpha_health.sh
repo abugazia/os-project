@@ -25,10 +25,12 @@ fi
 
 # https://stackoverflow.com/questions/4922943/test-if-remote-tcp-port-is-open-from-a-shell-script#comment84323772_14701003
 if timeout 2 bash -c "</dev/tcp/$peer_host/22" >/dev/null 2>&1; then
+    # TCP 22 reachable.
     ssh_status="OPEN"
 fi
 
 if timeout 2 bash -c "</dev/tcp/$peer_host/6379" >/dev/null 2>&1; then
+    # TCP 6379 reachable.
     redis_status="OPEN"
 fi
 
@@ -53,6 +55,7 @@ timestamp=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
 echo "$timestamp target=$peer_host ping=$ping_status ssh=$ssh_status redis=$redis_status svc_redis=$svc_redis_status" >>"$health_log"
 
 if [ -n "$prev_state" ] && [ "$prev_state" != "$current_state" ]; then
+    # Publish only on UP/DOWN transitions.
     alert_json=$(jq -nc \
         --arg alert_id "STATE_$(date -u +"%Y%m%d_%H%M%S")" \
         --arg target "$peer_host" \

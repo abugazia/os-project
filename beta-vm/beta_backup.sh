@@ -22,8 +22,10 @@ backup_path="$backup_dir/$backup_filename"
 log_files=$(find "$logs_dir" -maxdepth 1 -type f -name "*.log")
 inbox_files=$(find "$inbox_dir" -maxdepth 1 -type f)
 
+# Package metrics + logs + inbox into one archive.
 tar -czf "$archive_file" "$metrics_file" $log_files $inbox_files
 
+# Symmetric GPG encryption for backup artifact.
 if gpg --batch --yes --pinentry-mode loopback --passphrase "$passphrase" --symmetric --output "$backup_path" "$archive_file"; then
     rm -f "$archive_file"
 else
@@ -35,11 +37,13 @@ fi
 rotated_count=0
 while IFS= read -r log_file; do
     [ -n "$log_file" ] || continue
+    # Compress old logs, then move to backup/logs.
     gzip "$log_file"
     mv "${log_file}.gz" "$backup_dir/logs/"
     rotated_count=$((rotated_count + 1))
 done < <(find "$logs_dir" -type f -name "*.log" -mtime +7)
 
+# Delete expired backup archives.
 deleted_backups=$(find "$backup_dir" -type f -name "backup_*.tar.gz.gpg" -mtime +30 -print | wc -l)
 find "$backup_dir" -type f -name "backup_*.tar.gz.gpg" -mtime +30 -delete
 

@@ -56,6 +56,7 @@ snapshot_json=$(jq -n \
     }')
 
 # Because jq doesn't support in-place editing like sed with its -i option, we write to a temporary file and then move it back to the original file.
+# Append new snapshot to metrics history.
 jq --argjson snapshot "$snapshot_json" '. + [$snapshot]' "$metrics_file" >"${metrics_file}.tmp" && mv "${metrics_file}.tmp" "$metrics_file"
 
 echo "$snapshot_json" >"$snapshot_file"
