@@ -185,3 +185,368 @@ From repo root:
 # Beta C program
 make -C ./beta/c_programs run
 ```
+
+## End-to-End Test & Demo Guide (Detailed)
+
+This section is a full validation walkthrough for final demo day.
+
+Use two terminals (or two SSH sessions):
+
+- **Terminal A** on `alpha-vm`
+- **Terminal B** on `beta-vm`
+
+All commands below assume repository path `~/os-project`.
+
+---
+
+### 1) Pre-check VM identity and networking
+
+On **alpha-vm**:
+
+```bash
+hostname
+whoami
+ip -4 addr show | grep "inet "
+```
+
+On **beta-vm**:
+
+```bash
+hostname
+whoami
+ip -4 addr show | grep "inet "
+```
+
+Expected:
+
+- hostnames are `alpha-vm` and `beta-vm`
+- username is `qustudent` (or your chosen project user)
+- each VM has reachable LAN IP
+
+Optional connectivity test:
+
+```bash
+# From alpha-vm
+ping -c 2 beta-vm
+
+# From beta-vm
+ping -c 2 alpha-vm
+```
+
+---
+
+### 2) Clean reset (both VMs)
+
+On **alpha-vm**:
+
+```bash
+cd ~/os-project
+./reset_env.sh alpha --yes --purge-ssh
+```
+
+On **beta-vm**:
+
+```bash
+cd ~/os-project
+./reset_env.sh beta --yes --purge-ssh
+```
+
+What this validates:
+
+- project state is reproducible from scratch
+- old keys/known_hosts/project data are removed
+- services return to baseline
+
+---
+
+### 3) First-time bootstrap order (interactive handoff flow)
+
+Run setup scripts in this practical sequence:
+
+1. Start `alpha/docs/setup.sh` on **alpha-vm**
+2. When it reaches SSH password prompt guidance, switch to **beta-vm**
+3. Start `beta/docs/setup.sh`
+4. When beta reaches its SSH password prompt guidance, switch back and continue
+5. Complete both scripts
+6. Run each script one more time to ensure both sides have exchanged/imported keys
+
+Commands:
+
+```bash
+# alpha-vm
+cd ~/os-project
+./alpha/docs/setup.sh
+
+# beta-vm
+cd ~/os-project
+./beta/docs/setup.sh
+
+# alpha-vm (2nd pass)
+./alpha/docs/setup.sh
+
+# beta-vm (2nd pass)
+./beta/docs/setup.sh
+```
+
+---
+
+### 4) Verify config and core files
+
+On both VMs:
+
+```bash
+jq . ~/config/settings.json
+jq . ~/config/thresholds.json
+ls -lah ~/keys
+ls -lah ~/exchange/inbox ~/exchange/outbox
+ls -lah ~/logs
+```
+
+Check:
+
+- `peer_hostname` and `peer_user` values are correct
+- keys exist (`public.key`, `peer.key`)
+- logs/exchange directories exist
+
+---
+
+### 5) Redis verification
+
+On **alpha-vm** (server side):
+
+```bash
+redis-cli ping
+sudo systemctl status redis-server --no-pager
+```
+
+On **beta-vm** (client + local service check):
+
+```bash
+redis-cli -h alpha-vm -p 6379 ping
+sudo systemctl status redis-server --no-pager
+```
+
+Expected:
+
+- remote ping to alpha-vm returns `PONG`
+- local redis service active on each VM (depending on your setup intent)
+
+---
+
+### 6) Metrics generation + encrypted exchange
+
+On **alpha-vm**:
+
+```bash
+./alpha/alpha_collect.sh
+ls -lah ~/exchange/outbox
+./alpha/alpha_send.sh
+```
+
+On **beta-vm** (before processing inbox):
+
+```bash
+ls -lah ~/exchange/inbox
+```
+
+Then process on beta:
+
+```bash
+./beta/beta_send.sh
+ls -lah ~/exchange/inbox
+tail -n 20 ~/logs/exchange.log
+```
+
+What this validates:
+
+- outbox creation
+- GPG encryption + SCP transfer
+- inbox consumption/decryption
+- metrics append behavior
+
+---
+
+### 7) Alerting pipeline (Redis channel + local analysis)
+
+On **beta-vm** (leave running):
+
+```bash
+./beta/beta_alert.sh
+```
+
+On **alpha-vm** (trigger producer):
+
+```bash
+./alpha/alpha_analyze.sh
+```
+
+Observe:
+
+- stdout on beta with `[WARN]` / `[CRIT]`
+- `~/logs/peer_alerts.log` (channel-received alerts)
+- `~/logs/alerts.log` (beta local alerts + retry/publish failure entries)
+
+Useful tails:
+
+```bash
+# beta-vm
+tail -n 30 ~/logs/peer_alerts.log
+tail -n 30 ~/logs/alerts.log
+```
+
+---
+
+### 8) Health monitor test
+
+On **alpha-vm**:
+
+```bash
+./alpha/alpha_health.sh beta-vm
+tail -n 10 ~/logs/health.log
+```
+
+Expected fields include:
+
+- `ping=...`
+- `ssh=...`
+- `redis=...`
+- `svc_redis=...`
+- state transitions published to `vm-alerts` when DOWN/UP changes happen
+
+---
+
+### 9) Controlled threshold test (disk pressure using `df` + `fallocate`)
+
+This is useful to *force* disk threshold alerts for demo.
+
+#### 9.1 Check current disk usage
+
+On target VM (alpha or beta):
+
+```bash
+df -h /
+df -P / | awk 'NR==2 {print "Used%=" $5}'
+```
+
+#### 9.2 See current configured thresholds
+
+```bash
+jq . ~/config/thresholds.json
+```
+
+If disk warning is `80` and critical is `95`, you can either:
+
+- temporarily lower threshold for demo, or
+- actually consume disk space until usage crosses threshold
+
+#### 9.3 Create a large file to increase root usage
+
+```bash
+# Create a 2G file (adjust size as needed)
+fallocate -l 2G ~/data/demo_disk_fill.bin
+
+# Re-check usage
+df -h /
+df -P / | awk 'NR==2 {print "Used%=" $5}'
+```
+
+If still below target, increase:
+
+```bash
+fallocate -l 4G ~/data/demo_disk_fill.bin
+df -h /
+```
+
+#### 9.4 Trigger analyzer again
+
+```bash
+# alpha-vm
+./alpha/alpha_collect.sh
+./alpha/alpha_analyze.sh
+```
+
+Then inspect alerts:
+
+```bash
+tail -n 20 ~/logs/alerts.log
+```
+
+#### 9.5 Cleanup after demo (important)
+
+```bash
+rm -f ~/data/demo_disk_fill.bin
+sync
+df -h /
+```
+
+---
+
+### 10) Beta backup script validation
+
+On **beta-vm**:
+
+```bash
+./beta/beta_backup.sh
+ls -lah ~/backup
+ls -lah ~/backup/logs
+```
+
+Verify:
+
+- `backup_*.tar.gz.gpg` exists
+- output includes ROTATED/CLEANED/DELETED counts
+
+---
+
+### 11) C IPC program validation (`fork` + `pipe` + `wait`)
+
+On **beta-vm**:
+
+```bash
+cd ~/c_programs
+make clean
+make build
+make run
+```
+
+Expected output includes:
+
+- `LOG SUMMARY REPORT`
+- per-file rows
+- `TOTAL` row
+- `CHILDREN: forked=... exited_ok=... exited_err=...`
+
+Also verify wrapper logging:
+
+```bash
+tail -n 40 ~/logs/log_summary.log
+```
+
+---
+
+### 12) Service manager script validation
+
+On **beta-vm**:
+
+```bash
+./beta/beta_service.sh install
+./beta/beta_service.sh start
+./beta/beta_service.sh status
+./beta/beta_service.sh logs
+./beta/beta_service.sh stop
+```
+
+---
+
+### 13) Final demo-ready checklist
+
+Before recording/presenting:
+
+- [ ] setup rerun passes cleanly
+- [ ] Redis reachable from beta to alpha
+- [ ] encrypted exchange works both ways
+- [ ] beta alert subscriber prints severity notifications
+- [ ] peer/local alert logs contain expected categories
+- [ ] health check lines written with full status fields
+- [ ] backup creates encrypted archive + summary
+- [ ] C wrapper + program produce combined report + child exit summary
