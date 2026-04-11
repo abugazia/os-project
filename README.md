@@ -42,19 +42,19 @@ These scripts currently handle package install, directory/config creation, SSH k
 GPG signing and backup now use `backup_passphrase_env` from `~/config/settings.json`
 (default value set by setup is `123`).
 
-During setup, each script prints a highlighted message right before `ssh-copy-id`
-to help with switching between Alpha/Beta terminals during first-time bootstrap.
-
 ### Initial bootstrap order (important)
 
+During setup, each script prints a highlighted message right before `ssh-copy-id`
+to help with switching between Alpha/Beta terminals during first-time bootstrap as follows:
+"Now go to Beta/Alpha VM. When ready, come back and enter the password prompt below."
+
 For first-time SSH + GPG exchange, run setup scripts **4 times total**:
+1. Run Alpha setup until you reach the "ubuntu@beta's password:" password prompt.
+2. Run Beta Setup until you reach the "ubuntu@alpha's password:" password prompt.
+3. Go back to Alpha setup and type the password to continue finishing the setup.
+4. Go back to Beta setup and type the password to continue finishing the setup. 
 
-1. Run Alpha setup
-2. Run Beta setup
-3. Run Alpha setup again
-4. Run Beta setup again
-
-This second pass is needed because each side needs the other side's keys to exist first.
+These extra steps are needed because each side needs the other side's keys to exist first.
 
 ## Reset and Rerun From Scratch
 
