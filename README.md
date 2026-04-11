@@ -49,8 +49,8 @@ to help with switching between Alpha/Beta terminals during first-time bootstrap 
 "Now go to Beta/Alpha VM. When ready, come back and enter the password prompt below."
 
 For first-time SSH + GPG exchange, do the following:
-1. Run Alpha setup until you reach the "ubuntu@beta's password:" password prompt.
-2. Run Beta Setup until you reach the "ubuntu@alpha's password:" password prompt.
+1. Run Alpha setup until you reach the "qustudent@beta-vm's password:" password prompt.
+2. Run Beta Setup until you reach the "qustudent@alpha-vm's password:" password prompt.
 3. Go back to Alpha setup and type the password to continue finishing the setup.
 4. Go back to Beta setup and type the password to continue finishing the setup. 
 
